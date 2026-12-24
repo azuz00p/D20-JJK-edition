@@ -87,9 +87,9 @@ class AnimatedDungeonApp:
         for widget in self.root.winfo_children():
             widget.destroy()
 
-    # ---------------- ЭКРАН ВЫБОРА КЛАССА ----------------
+    # ЭКРАН ВЫБОРА КЛАССА
     def show_class_selection(self):
-        self.player = None  # сбрасываем героя, чтобы цикл не рисовал на уничтоженном холсте
+        self.player = None
         self.clear_window()
         frame = tk.Frame(self.root, bg=self.bg_main)
         frame.pack(expand=True, fill="both", padx=40, pady=35)
@@ -122,14 +122,14 @@ class AnimatedDungeonApp:
                 padx=15, pady=8, cursor="hand2", command=lambda c=cls_name: self.start_game(c)
             ).pack(side="bottom", fill="x", pady=(10, 0))
 
-    # ---------------- ИНИЦИАЛИЗАЦИЯ ----------------
+    # ИНИЦИАЛИЗАЦИЯ
     def start_game(self, cls_name):
         base = CLASSES[cls_name]
         self.player = {
             "class": cls_name, "hp": base["hp"], "max_hp": base["hp"], "ac": base["ac"],
             "str": base["str"], "dex": base["dex"], "int": base["int"], "die": base["die"],
             "stat": base["stat"], "weapon": base["weapon"], "color": base["color"],
-            "level": 1, "xp": 0, "next_xp": 60, "crystals": 15, "potions": 2
+            "level": 1, "xp": 0, "next_xp": 60, "crystals": 15, "potions": 2, "roulettes": 0
         }
         self.room = 1
         self.rolling = False
@@ -154,7 +154,7 @@ class AnimatedDungeonApp:
         left_col.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
         self.scene_canvas = tk.Canvas(left_col, width=630, height=270, bg="#121220", highlightbackground="#2c3144", highlightthickness=2)
-        self.scene_canvas.pack(fill="x")
+        self.scene_canvas.pack()
 
         action_box = tk.Frame(left_col, bg=self.bg_panel, padx=14, pady=12)
         action_box.pack(fill="both", expand=True, pady=(10, 0))
@@ -196,9 +196,9 @@ class AnimatedDungeonApp:
     def update_hud(self):
         p = self.player
         self.lbl_hero.configure(text=f"{p['class']} (Ур. {p['level']}) | HP: {p['hp']}/{p['max_hp']} | AC: {p['ac']}")
-        self.lbl_stats.configure(text=f"СИЛ +{p['str']} | ЛОВ +{p['dex']} | ИНТ +{p['int']} | Кристаллы: {p['crystals']} | Зелья: {p['potions']}")
+        self.lbl_stats.configure(text=f"СИЛ +{p['str']} | ЛОВ +{p['dex']} | ИНТ +{p['int']} | Кристаллы: {p['crystals']} | Зелья: {p['potions']} | Рулетки: {p['roulettes']}")
 
-    # ---------------- КОМНАТЫ ----------------
+    # КОМНАТЫ
     def generate_room(self, first=False):
         self.room_cleared = False
         self.enemy = None
@@ -216,6 +216,11 @@ class AnimatedDungeonApp:
             self.lbl_room_title.configure(text=f"Комната {self.room}: Тронный зал Сукуны")
             self.lbl_room_desc.configure(text=f"Перед вами парит {self.enemy['name']} (HP {self.enemy['hp']}, AC {self.enemy['ac']}). Проклятая энергия искажает пространство.")
             self.log(f"=== КОМНАТА {self.room}: БОСС {self.enemy['name']} ===", "fail")
+        elif self.room % 4 == 3:
+            self.room_type = "shop"
+            self.lbl_room_title.configure(text=f"Комната {self.room}: Игровой зал «Пачинко Хакари»")
+            self.lbl_room_desc.configure(text="КОГАНЕ: «Добро пожаловать в игровой зал Хакари!» Вокруг гудит неон и крутятся барабаны. На прилавке: 🧪 Зелье — 20 💎 и 🎰 Рулетка судьбы — 50 💎.")
+            self.log(f"--- Комната {self.room}: Магазин Когане (стиль Хакари) ---", "crystals")
         else:
             self.room_type = random.choices(["combat", "chest", "trap", "altar"], weights=[55, 18, 15, 12])[0]
             if self.room_type == "combat":
@@ -269,14 +274,18 @@ class AnimatedDungeonApp:
             elif self.room_type == "altar":
                 tk.Button(self.btn_frame, text="📖 Изучить руны (ИНТ, DC 20)", font=self.font_sub, bg=self.accent_purple, fg="#0f0f1a", relief="flat", padx=14, pady=8, state=state, command=self.action_altar).pack(side="left", padx=(0, 8))
                 tk.Button(self.btn_frame, text="Не трогать", font=self.font_body, bg=self.bg_card, fg=self.fg_text, relief="flat", padx=12, pady=8, state=state, command=self.skip_room).pack(side="left", padx=(0, 8))
+            elif self.room_type == "shop":
+                self.render_shop_buttons(state)
 
         if self.player and self.player["potions"] > 0 and self.player["hp"] < self.player["max_hp"]:
             tk.Button(self.btn_frame, text=f"🧪 Зелье ({self.player['potions']})", font=self.font_body, bg=self.bg_card, fg=self.accent_blue, relief="flat", padx=12, pady=8, state=state, command=self.use_potion).pack(side="right")
+        if self.player and self.player["roulettes"] > 0:
+            tk.Button(self.btn_frame, text=f"🎰 ({self.player['roulettes']})", font=self.font_body, bg=self.bg_card, fg=self.accent_pink, relief="flat", padx=12, pady=8, state=state, command=self.action_roulette).pack(side="right")
 
-    # ---------------- ПЕЧАТИ 2D20 ----------------
+    # ПЕЧАТИ 2D20
     def _die_color(self, val):
-        if val == 20: return self.accent_pink      # «Критическая техника»
-        if val == 1:  return self.accent_red       # «Провал»
+        if val == 20: return self.accent_pink
+        if val == 1:  return self.accent_red
         return self.accent_purple
 
     def roll_d20_animated(self, mod, target_dc, label, callback):
@@ -316,7 +325,7 @@ class AnimatedDungeonApp:
 
         step(0)
 
-    # ---------------- ДЕЙСТВИЯ ----------------
+    # ДЕЙСТВИЯ
     def spawn_vfx(self, x, y, kind, color):
         self.vfx_list.append({"x": x, "y": y, "kind": kind, "color": color, "life": 14, "max_life": 14})
 
@@ -486,6 +495,71 @@ class AnimatedDungeonApp:
         self.update_hud()
         self.render_buttons()
 
+    def render_shop_buttons(self, state):
+        tk.Button(self.btn_frame, text="20 💎", font=self.font_title, bg=self.accent_blue, fg="#0f0f1a", relief="flat", padx=22, pady=8, state=state, command=self.buy_potion).pack(side="left", padx=(0, 10))
+        tk.Button(self.btn_frame, text="50 💎", font=self.font_title, bg=self.accent_pink, fg="#0f0f1a", relief="flat", padx=22, pady=8, state=state, command=self.buy_roulette).pack(side="left", padx=(0, 10))
+        tk.Button(self.btn_frame, text="Уйти", font=self.font_body, bg=self.bg_card, fg=self.fg_text, relief="flat", padx=12, pady=8, state=state, command=self.skip_room).pack(side="left", padx=(0, 8))
+
+    def buy_potion(self):
+        p = self.player
+        if p["crystals"] >= 20:
+            p["crystals"] -= 20
+            p["potions"] += 1
+            self.log("Купили зелье за 20 кристаллов.", "crystals")
+            self.spawn_floating_text(445, 110, "+1 зелье", self.accent_blue)
+        else:
+            self.log("КОГАНЕ: «На зелье не хватает кристаллов» (нужно 20).", "fail")
+        self.update_hud()
+        self.render_buttons()
+
+    def buy_roulette(self):
+        p = self.player
+        if p["crystals"] >= 50:
+            p["crystals"] -= 50
+            p["roulettes"] += 1
+            self.log("Купили Рулетку судьбы за 50 кристаллов. КОГАНЕ: «Удачи!»", "crystals")
+            self.spawn_floating_text(445, 110, "+1 рулетка", self.accent_pink)
+        else:
+            self.log("КОГАНЕ: «Для рулетки нужно 50 кристаллов».", "fail")
+        self.update_hud()
+        self.render_buttons()
+
+    def action_roulette(self):
+        p = self.player
+        if p["roulettes"] <= 0:
+            return
+        x, y = 445, 130
+
+        def on_roll(r1, r2, total, is_super):
+            p["roulettes"] -= 1
+            s = r1 + r2
+            if s >= 38:
+                p["crystals"] += 60
+                p["hp"] = p["max_hp"]
+                self.spawn_vfx(x, y, "territory", self.accent_pink)
+                self.spawn_particles(x, y, self.accent_pink, 25)
+                self.spawn_floating_text(x, y - 18, "ДЖЕКПОТ!", self.accent_pink)
+                self.log(f"ДЖЕКПОТ ({r1}+{r2})! Полное восстановление и +60 кристаллов!", "crit")
+            elif s >= 30:
+                p["crystals"] += 30
+                self.spawn_floating_text(x, y, "+30 кристаллов", self.accent_purple)
+                self.log(f"Крупный выигрыш ({r1}+{r2}): +30 кристаллов.", "crystals")
+            elif s >= 20:
+                heal = random.randint(8, 16)
+                p["hp"] = min(p["max_hp"], p["hp"] + heal)
+                self.spawn_floating_text(x, y, f"+{heal} HP", self.accent_blue)
+                self.log(f"Небольшой выигрыш ({r1}+{r2}): +{heal} HP.", "crit")
+            elif s >= 9:
+                self.log(f"Рулетка ({r1}+{r2}): пусто. КОГАНЕ хихикает.", "info")
+            else:
+                p["crystals"] = max(0, p["crystals"] - 10)
+                self.spawn_floating_text(x, y, "-10 кристаллов", self.accent_red)
+                self.log(f"Рулетка ({r1}+{r2}): неудача. КОГАНЕ забирает 10 кристаллов.", "fail")
+            self.update_hud()
+            self.render_buttons()
+
+        self.roll_d20_animated(0, 20, "Рулетка Хакари", on_roll)
+
     def skip_room(self):
         self.room_cleared = True
         self.log("Вы решили не рисковать и пойти дальше.", "info")
@@ -508,7 +582,7 @@ class AnimatedDungeonApp:
             self.spawn_floating_text(185, 85, "НОВЫЙ УРОВЕНЬ!", self.accent_pink)
             self.log(f"★ Уровень {p['level']}! Макс. HP +6, основная характеристика +1.", "crystals")
 
-    # ---------------- ЦИКЛ ----------------
+    # ЦИКЛ
     def animation_loop(self):
         if not self.root.winfo_exists():
             return
@@ -529,7 +603,6 @@ class AnimatedDungeonApp:
             ft["y"] -= 1.3; ft["life"] -= 1
         self.floating_texts = [ft for ft in self.floating_texts if ft["life"] > 0]
 
-        # Частицы (проклятая энергия)
         for p in self.particles:
             p["x"] += p["dx"]; p["y"] += p["dy"]; p["life"] -= 1
         self.particles = [p for p in self.particles if p["life"] > 0]
@@ -541,21 +614,19 @@ class AnimatedDungeonApp:
 
         self.root.after(33, self.animation_loop)
 
-    # ---------------- СЦЕНА ----------------
+    # СЦЕНА
     def draw_scene(self):
         c = self.scene_canvas
         c.delete("all")
         w, h = 630, 270
 
         c.create_rectangle(0, 0, w, h, fill="#121220")
-        # Коридор с «трещинами»
         for i in range(0, w, 60):
             c.create_line(i, 0, i, h, fill="#2a2a4a", width=3)
         for i in range(-20, w, 40):
             c.create_line(i, 30, i + 20, 30, fill="#3a3a5a", width=2)
             c.create_line(i, 240, i + 20, 240, fill="#3a3a5a", width=2)
 
-        # Светящиеся руны вместо факелов
         for idx, (tx, ty) in enumerate([(100, 100), (530, 100)]):
             flicker = math.sin(self.tick * 0.3 + idx) * 3
             gr = 38 + flicker
@@ -586,14 +657,14 @@ class AnimatedDungeonApp:
             self.draw_trap(c, 355, ey, self.tick)
         elif self.room_type == "altar":
             self.draw_altar(c, ex, ey, self.tick, self.room_cleared)
+        elif self.room_type == "shop":
+            self.draw_shop(c, ex, ey, self.tick)
 
-        # VFX
         for v in self.vfx_list:
             ratio = v["life"] / v["max_life"]
             r = (1 - ratio) * 48 + 10
             vx, vy = v["x"], v["y"]
             if v["kind"] == "territory":
-                # Прозрачность в tk.Canvas не поддерживается — имитируем затухание тонкими концентрическими кольцами
                 rings = max(2, int(ratio * 6))
                 for k in range(rings):
                     rr = r * 2 * (1 - k / (rings * 1.6))
@@ -609,7 +680,6 @@ class AnimatedDungeonApp:
                     rad = math.radians(a + self.tick * 8)
                     c.create_line(vx, vy, vx + math.cos(rad) * r * 1.3, vy + math.sin(rad) * r * 1.3, fill=v["color"], width=3)
 
-        # Частицы
         for p in self.particles:
             c.create_oval(p["x"] - 1, p["y"] - 1, p["x"] + 1, p["y"] + 1, fill=p["color"], outline="")
 
@@ -626,10 +696,29 @@ class AnimatedDungeonApp:
         col = self.player["color"]
         c.create_oval(x - 24, y - 6, x + 24, y + 6, fill="#0f0f1a")
 
-        c.create_polygon(x - 10, y - 62 + bob, x - 28 + math.sin(t * 0.3) * 5, y - 10, x + 8, y - 12, fill="#1a1a2e")
+        c.create_oval(x - 36, y - 16, x + 36, y + 10, outline="#24304d", width=2)
+        for k in range(8):
+            ang = math.radians(k * 45 + self.tick * 1.2)
+            rx = x + 34 * math.cos(ang)
+            ry = y - 3 + 12 * math.sin(ang)
+            c.create_oval(rx - 2, ry - 2, rx + 2, ry + 2, fill=self.accent_neon, outline="")
+
+        # Аура проклятой энергии — вращающиеся дуги цвета класса
+        c.create_arc(x - 40, y - 120 + bob, x + 40, y - 28 + bob, start=(t * 5) % 360, extent=90, style="arc", outline=col, width=3)
+        c.create_arc(x - 44, y - 124 + bob, x + 44, y - 24 + bob, start=(180 - t * 7) % 360, extent=70, style="arc", outline=self.accent_neon, width=2)
+
+        # Плащ-мантия мага
+        c.create_polygon(x - 12, y - 64 + bob, x - 30 + math.sin(t * 0.3) * 5, y - 10, x + 8, y - 12, x - 2, y - 40 + bob, fill="#1a1a2e")
+
+        # Ноги
         c.create_line(x - 8, y - 28 + bob, x - 10, y - 2, fill="#abb2bf", width=5)
         c.create_line(x + 8, y - 28 + bob, x + 10, y - 2, fill="#abb2bf", width=5)
+
+        # Мантия с магической вышивкой
         c.create_rectangle(x - 14, y - 64 + bob, x + 14, y - 28 + bob, fill=col, outline="#0f0f1a", width=2)
+        c.create_text(x, y - 48 + bob, text="✦", font=("Segoe UI", 8), fill="#ffffff")
+
+        # Голова
         c.create_oval(x - 12, y - 88 + bob, x + 12, y - 64 + bob, fill="#f0d5b8", outline="#0f0f1a", width=2)
 
         if self.player["class"] == "Защитник (как Годжо)":
@@ -646,11 +735,24 @@ class AnimatedDungeonApp:
             orb = 6 + math.sin(t * 0.25) * 2
             c.create_oval(x + 24 - orb, y - 90 + bob - orb, x + 24 + orb, y - 90 + bob + orb, fill=self.accent_purple, outline="#ffffff")
 
+        # Светящиеся глаза мага
+        c.create_oval(x - 7, y - 80 + bob, x - 3, y - 76 + bob, fill=col)
+        c.create_oval(x + 3, y - 80 + bob, x + 7, y - 76 + bob, fill=col)
+
         self.draw_hp_bar(c, x, y - 118, self.player["hp"], self.player["max_hp"], self.accent_blue)
 
     def draw_enemy(self, c, x, y, e, t):
         bob = math.sin(t * 0.18 + 1.2) * 3.5
         c.create_oval(x - 26, y - 6, x + 26, y + 6, fill="#0f0f1a")
+
+        # Ореол проклятой энергии вокруг врага
+        halo = 40 + math.sin(t * 0.2) * 3
+        c.create_oval(x - halo, y - 78 + bob - halo, x + halo, y - 78 + bob + halo, outline="#2a1a3a", width=2)
+        for k in range(6):
+            ang = math.radians(k * 60 - t * 1.5)
+            px = x + (halo + 8) * math.cos(ang)
+            py = y - 78 + bob + (halo + 8) * math.sin(ang) * 0.55
+            c.create_oval(px - 2, py - 2, px + 2, py + 2, fill=self.accent_purple, outline="")
 
         if e["type"] == "weak":
             c.create_rectangle(x - 12, y - 50 + bob, x + 12, y - 20 + bob, fill="#3a1220")
@@ -690,6 +792,40 @@ class AnimatedDungeonApp:
 
         self.draw_hp_bar(c, x, y - 126, e["hp"], e["max_hp"], self.accent_red, e["name"])
 
+    def draw_shop(self, c, x, y, t):
+        bob = math.sin(t * 0.2) * 4
+        # Неоновый свет зала
+        c.create_oval(x - 70, y - 8, x + 70, y + 8, fill="#1b1030", outline="")
+        pulse = math.sin(t * 0.3)
+        # Вывеска-неон в стиле Хакари
+        c.create_rectangle(x - 95, y - 214, x + 95, y - 152, fill="#12081f", outline=self.accent_pink, width=3)
+        c.create_text(x, y - 194, text="ПАЧИНКО", font=("Georgia", 16, "bold"), fill=self.accent_pink)
+        c.create_text(x, y - 170, text="JACKPOT ✦", font=("Consolas", 10, "bold"), fill=self.accent_neon)
+        for sx in (x - 82, x + 82):
+            r = 12 + pulse * 4
+            halo_col = self.accent_neon if pulse > 0 else self.accent_pink
+            c.create_oval(sx - r, y - 183 - r, sx + r, y - 183 + r, outline=halo_col, width=2)
+        # Прилавок
+        c.create_rectangle(x - 55, y - 70, x + 55, y, fill="#4a1030", outline=self.accent_pink, width=2)
+        c.create_rectangle(x - 55, y - 70, x + 55, y - 62, fill="#c77dff", outline="")
+        # Когане — маленькое золотое создание за прилавком
+        ky = y - 100 + bob
+        glow = 10 + math.sin(t * 0.25) * 3
+        c.create_oval(x - glow, ky - glow, x + glow, ky + glow, fill="#3a2a08", outline="")
+        c.create_oval(x - 16, ky - 22, x + 16, ky + 12, fill="#e8c547", outline="#8a6b12", width=2)
+        c.create_oval(x - 9, ky - 12, x - 3, ky - 4, fill="#0f0f1a")
+        c.create_oval(x + 3, ky - 12, x + 9, ky - 4, fill="#0f0f1a")
+        c.create_arc(x - 6, ky + 1, x + 6, ky + 9, start=0, extent=-180, style="arc", outline="#8a6b12", width=2)
+        c.create_line(x - 10, ky + 12, x - 12, ky + 20, fill="#e8c547", width=3)
+        c.create_line(x + 10, ky + 12, x + 12, ky + 20, fill="#e8c547", width=3)
+        c.create_text(x, ky - 34, text="КОГАНЕ", font=("Segoe UI", 8, "bold"), fill="#e8c547")
+        # Рулетка на прилавке — крутится
+        c.create_oval(x - 22, y - 44, x + 22, y - 16, fill="#1e2230", outline=self.accent_pink, width=2)
+        for k in range(8):
+            ang = math.radians(k * 45 + t * 4)
+            c.create_line(x, y - 30, x + 18 * math.cos(ang), y - 30 + 14 * math.sin(ang), fill=self.accent_purple, width=1)
+        c.create_oval(x - 5, y - 35, x + 5, y - 25, fill=self.accent_pink, outline="#00f2ff")
+
     def draw_chest(self, c, x, y, opened):
         c.create_oval(x - 32, y - 6, x + 32, y + 6, fill="#0f0f1a")
         c.create_rectangle(x - 28, y - 36, x + 28, y - 2, fill="#6e472b", outline=self.accent_purple, width=2)
@@ -724,7 +860,7 @@ class AnimatedDungeonApp:
         if r > 0:
             c.create_rectangle(x - w // 2 + 1, y - 3, x - w // 2 + int((w - 2) * r), y + 3, fill=color, outline="")
 
-    # ---------------- ПЕЧАТИ ----------------
+    # ПЕЧАТИ
     def _draw_d20(self, c, cx, cy, val, angle, color):
         r_o, r_i = 48, 25
         ang = angle if self.rolling else 0.0
