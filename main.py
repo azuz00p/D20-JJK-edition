@@ -224,7 +224,8 @@ class AnimatedDungeonApp:
             self.lbl_room_title.configure(text=f"Комната {self.room}: Игровой зал «Пачинко Хакари»")
             self.lbl_room_desc.configure(text="КОГАНЕ: «Добро пожаловать в игровой зал Хакари!» Вокруг гудит неон и крутятся барабаны. На прилавке: 🧪 Зелье — 20 💎 и 🎰 Рулетка судьбы — 50 💎.")
             self.log(f"--- Комната {self.room}: Магазин Когане (стиль Хакари) ---", "crystals")
-        elif random.random() < 0.05:
+            
+        elif random.random() < 0.15:
             self.room_type = "gaster"
             self.lbl_room_title.configure(text=f"Комната {self.room}: ???")
             self.lbl_room_desc.configure(text="Пространство трещит по швам. Между складками реальности парит силуэт в белой маске. Он молча смотрит на вас.")
