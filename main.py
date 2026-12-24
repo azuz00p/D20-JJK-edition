@@ -89,7 +89,9 @@ class AnimatedDungeonApp:
 
     # ЭКРАН ВЫБОРА КЛАССА
     def show_class_selection(self):
-        self.player = None
+        self.player = None  # сбрасываем героя, чтобы цикл не рисовал на уничтоженном холсте
+        self.room_type = ""
+        self.gaster_room_active = False
         self.clear_window()
         frame = tk.Frame(self.root, bg=self.bg_main)
         frame.pack(expand=True, fill="both", padx=40, pady=35)
@@ -202,6 +204,7 @@ class AnimatedDungeonApp:
     def generate_room(self, first=False):
         self.room_cleared = False
         self.enemy = None
+        self.gaster_room_active = False
         self.hero_offset_x = -80.0 if not first else 0.0
         self.enemy_offset_x = 80.0
         self.room_transition_alpha = 1.0 if not first else 0.0
@@ -221,6 +224,14 @@ class AnimatedDungeonApp:
             self.lbl_room_title.configure(text=f"Комната {self.room}: Игровой зал «Пачинко Хакари»")
             self.lbl_room_desc.configure(text="КОГАНЕ: «Добро пожаловать в игровой зал Хакари!» Вокруг гудит неон и крутятся барабаны. На прилавке: 🧪 Зелье — 20 💎 и 🎰 Рулетка судьбы — 50 💎.")
             self.log(f"--- Комната {self.room}: Магазин Когане (стиль Хакари) ---", "crystals")
+        elif random.random() < 0.05:
+            self.room_type = "gaster"
+            self.lbl_room_title.configure(text=f"Комната {self.room}: ???")
+            self.lbl_room_desc.configure(text="Пространство трещит по швам. Между складками реальности парит силуэт в белой маске. Он молча смотрит на вас.")
+            self.log("…фшшш… (радиопомехи)… В.Д. ГАСТЕР ЗДЕСЬ.", "fail")
+            self.spawn_particles(445, 150, "#00f2ff", 10)
+            self.root.after(1700, self.gaster_phase1)
+            self.root.after(3400, self.gaster_nuke)
         else:
             self.room_type = random.choices(["combat", "chest", "trap", "altar"], weights=[55, 18, 15, 12])[0]
             if self.room_type == "combat":
@@ -264,7 +275,9 @@ class AnimatedDungeonApp:
         if self.room_cleared:
             tk.Button(self.btn_frame, text="Идти дальше ➔", font=self.font_sub, bg=self.accent_blue, fg="#0f0f1a", relief="flat", padx=16, pady=8, state=state, command=self.next_room).pack(side="left", padx=(0, 8))
         else:
-            if self.room_type == "combat":
+            if self.room_type == "gaster":
+                tk.Button(self.btn_frame, text="…не двигаться…", font=self.font_body, bg=self.bg_card, fg=self.fg_muted, relief="flat", padx=12, pady=8, state=state, command=self.action_gaster_stare).pack(side="left", padx=(0, 8))
+            elif self.room_type == "combat":
                 tk.Button(self.btn_frame, text=f"⚔ Выпустить технику ({self.player['weapon']})", font=self.font_sub, bg=self.accent_red, fg="#0f0f1a", relief="flat", padx=14, pady=8, state=state, command=self.action_attack).pack(side="left", padx=(0, 8))
             elif self.room_type == "chest":
                 tk.Button(self.btn_frame, text="🔓 Вскрыть печать (ЛОВ, DC 22)", font=self.font_sub, bg=self.accent_purple, fg="#0f0f1a", relief="flat", padx=14, pady=8, state=state, command=self.action_chest).pack(side="left", padx=(0, 8))
@@ -496,6 +509,7 @@ class AnimatedDungeonApp:
         self.render_buttons()
 
     def render_shop_buttons(self, state):
+        # Кнопки покупки: только цена, без надписи (товары перечислены в описании зала)
         tk.Button(self.btn_frame, text="20 💎", font=self.font_title, bg=self.accent_blue, fg="#0f0f1a", relief="flat", padx=22, pady=8, state=state, command=self.buy_potion).pack(side="left", padx=(0, 10))
         tk.Button(self.btn_frame, text="50 💎", font=self.font_title, bg=self.accent_pink, fg="#0f0f1a", relief="flat", padx=22, pady=8, state=state, command=self.buy_roulette).pack(side="left", padx=(0, 10))
         tk.Button(self.btn_frame, text="Уйти", font=self.font_body, bg=self.bg_card, fg=self.fg_text, relief="flat", padx=12, pady=8, state=state, command=self.skip_room).pack(side="left", padx=(0, 8))
@@ -560,6 +574,103 @@ class AnimatedDungeonApp:
 
         self.roll_d20_animated(0, 20, "Рулетка Хакари", on_roll)
 
+    # ПОСХАЛКА: В.Д. ГАСТЕР
+    def action_gaster_stare(self):
+        lines = [
+            "Из тени доносится лишь статический шум…",
+            "В.Д. ГАСТЕР: «DON'T FORGET»",
+            "Воздух густеет от проклятой энергии.",
+            "Руны на стенах гаснут одна за другой.",
+        ]
+        self.log(random.choice(lines), "fail")
+        self.spawn_particles(445, 150, "#c77dff", 6)
+
+    def gaster_phase1(self):
+        if not self.root.winfo_exists() or self.room_type != "gaster":
+            return
+        self.log("В.Д. ГАСТЕР: «ВЫ СЛЫШАЛИ ПРОРОЧЕСТВО?»", "fail")
+        self.enemy_shake = 8
+        self.spawn_particles(445, 150, "#00f2ff", 14)
+
+    def gaster_nuke(self):
+        if not self.root.winfo_exists() or self.room_type != "gaster":
+            return
+        self.log("В.Д. ГАСТЕР ПОДНИМАЕТ РУКИ. ТЬМА ВСПОМИНАЕТ ВАС.", "fail")
+        self.spawn_vfx(445, 150, "territory", "#ffffff")
+        self.spawn_vfx(445, 150, "crit", "#c77dff")
+        self.spawn_particles(445, 140, "#ffffff", 40)
+        self.spawn_particles(445, 140, self.accent_red, 25)
+        self.spawn_floating_text(445, 100, "☢ ЯДЕРНАЯ ПЕЧАТЬ ☢", "#ffffff")
+        self.spawn_floating_text(445, 118, "-999999", self.accent_red)
+        self.hero_shake = 25
+        self.enemy_shake = 25
+        self.player["hp"] = 0
+        self.update_hud()
+        self.log("ОДИН УДАР. HP ОБНУЛЕНО. (-999999)", "fail")
+        self.root.after(1100, self.show_gaster_bsod)
+
+    def show_gaster_bsod(self):
+        if not self.root.winfo_exists():
+            return
+        self.gaster_room_active = False
+        bsod = tk.Frame(self.root, bg="#0078d7")
+        bsod.place(x=0, y=0, relwidth=1, relheight=1)
+        inner = tk.Frame(bsod, bg="#0078d7")
+        inner.place(relx=0.12, rely=0.14, relwidth=0.76)
+        f_big = tkfont.Font(family="Segoe UI", size=52, weight="bold")
+        f_title = tkfont.Font(family="Segoe UI", size=24, weight="bold")
+        f_body = tkfont.Font(family="Segoe UI", size=12)
+        f_small = tkfont.Font(family="Consolas", size=10)
+        tk.Label(inner, text=":(", font=f_big, bg="#0078d7", fg="#ffffff").pack(anchor="w")
+        tk.Label(inner, text="ПРОРОЧЕСТВО СБЫЛОСЬ", font=f_title, bg="#0078d7", fg="#ffffff").pack(anchor="w", pady=(18, 10))
+        tk.Label(inner, text="Ваше подземелье столкнулось с проблемой, и его необходимо перезагрузить.",
+                 font=f_body, bg="#0078d7", fg="#ffffff", wraplength=520, justify="left").pack(anchor="w")
+        lbl_pct = tk.Label(inner, text="Сбор данных об ошибке: 0%", font=f_body, bg="#0078d7", fg="#ffffff")
+        lbl_pct.pack(anchor="w", pady=(14, 0))
+        qr = tk.Canvas(inner, width=88, height=88, bg="#ffffff", highlightthickness=0)
+        qr.pack(anchor="w", pady=(14, 0))
+        for qx in range(0, 88, 8):
+            for qy in range(0, 88, 8):
+                if random.random() < 0.45:
+                    qr.create_rectangle(qx, qy, qx + 8, qy + 8, fill="#0078d7", outline="")
+        tk.Label(inner, text="STOP CODE: GASTER_BLASTER_NUKE  |  Модуль: wd_gaster.sys",
+                 font=f_small, bg="#0078d7", fg="#ffffff").pack(anchor="w", pady=(10, 0))
+        tk.Label(inner, text="Если вы видите этот экран снова и снова — не смотрите Гастеру в глаз.",
+                 font=f_small, bg="#0078d7", fg="#cfe3ff").pack(anchor="w")
+        restart_btn = tk.Button(inner, text="⟳ Перезагрузить подземелье", font=self.font_sub,
+                                bg="#ffffff", fg="#0078d7", relief="flat", padx=18, pady=8,
+                                command=lambda: (bsod.destroy(), self.show_class_selection()))
+        pct = [0]
+
+        def tick_pct():
+            if not bsod.winfo_exists():
+                return
+            pct[0] = min(100, pct[0] + random.randint(3, 9))
+            lbl_pct.configure(text=f"Сбор данных об ошибке: {pct[0]}%")
+            if pct[0] < 100:
+                bsod.after(220, tick_pct)
+            else:
+                restart_btn.pack(anchor="w", pady=(18, 0))
+
+        bsod.after(400, tick_pct)
+
+    def draw_gaster(self, c, x, y, t):
+        bob = math.sin(t * 0.12) * 8 - 26
+        glow = 46 + math.sin(t * 0.25) * 5
+        c.create_oval(x - glow, y - 100 + bob - glow, x + glow, y - 100 + bob + glow, outline="#1a1030", width=2)
+        c.create_polygon(x - 16, y - 30 + bob, x + 16, y - 30 + bob, x + 8, y - 96 + bob, x - 8, y - 96 + bob, fill="#050505", outline="#1a1030")
+        c.create_oval(x - 15, y - 122 + bob, x + 15, y - 96 + bob, fill="#f5f6fa", outline="#0f0f1a", width=2)
+        c.create_oval(x - 11, y - 118 + bob, x - 3, y - 110 + bob, fill="#0f0f1a", outline="")
+        c.create_line(x + 4, y - 120 + bob, x + 9, y - 112 + bob, fill="#8b92a8", width=1)
+        c.create_line(x + 9, y - 112 + bob, x + 5, y - 106 + bob, fill="#8b92a8", width=1)
+        c.create_oval(x + 1, y - 114 + bob, x + 8, y - 106 + bob, fill=self.accent_neon, outline="#ffffff")
+        for side in (-1, 1):
+            hx = x + side * (34 + math.sin(t * 0.2) * 4)
+            hy = y - 70 + bob + math.cos(t * 0.17) * 6
+            c.create_oval(hx - 8, hy - 6, hx + 8, hy + 8, fill="#f5f6fa", outline="#0f0f1a")
+            c.create_oval(hx - 2, hy - 1, hx + 2, hy + 3, fill="#0f0f1a", outline="")
+        c.create_text(x, y - 142 + bob, text="В. Д. ГАСТЕР", font=("Georgia", 10, "bold"), fill="#00f2ff")
+
     def skip_room(self):
         self.room_cleared = True
         self.log("Вы решили не рисковать и пойти дальше.", "info")
@@ -603,6 +714,7 @@ class AnimatedDungeonApp:
             ft["y"] -= 1.3; ft["life"] -= 1
         self.floating_texts = [ft for ft in self.floating_texts if ft["life"] > 0]
 
+        # Частицы (проклятая энергия)
         for p in self.particles:
             p["x"] += p["dx"]; p["y"] += p["dy"]; p["life"] -= 1
         self.particles = [p for p in self.particles if p["life"] > 0]
@@ -621,12 +733,14 @@ class AnimatedDungeonApp:
         w, h = 630, 270
 
         c.create_rectangle(0, 0, w, h, fill="#121220")
+        # Коридор с «трещинами»
         for i in range(0, w, 60):
             c.create_line(i, 0, i, h, fill="#2a2a4a", width=3)
         for i in range(-20, w, 40):
             c.create_line(i, 30, i + 20, 30, fill="#3a3a5a", width=2)
             c.create_line(i, 240, i + 20, 240, fill="#3a3a5a", width=2)
 
+        # Светящиеся руны вместо факелов
         for idx, (tx, ty) in enumerate([(100, 100), (530, 100)]):
             flicker = math.sin(self.tick * 0.3 + idx) * 3
             gr = 38 + flicker
@@ -659,12 +773,16 @@ class AnimatedDungeonApp:
             self.draw_altar(c, ex, ey, self.tick, self.room_cleared)
         elif self.room_type == "shop":
             self.draw_shop(c, ex, ey, self.tick)
+        elif self.room_type == "gaster":
+            self.draw_gaster(c, ex, ey, self.tick)
 
+        # VFX
         for v in self.vfx_list:
             ratio = v["life"] / v["max_life"]
             r = (1 - ratio) * 48 + 10
             vx, vy = v["x"], v["y"]
             if v["kind"] == "territory":
+                # Прозрачность в tk.Canvas не поддерживается — имитируем затухание тонкими концентрическими кольцами
                 rings = max(2, int(ratio * 6))
                 for k in range(rings):
                     rr = r * 2 * (1 - k / (rings * 1.6))
@@ -680,6 +798,7 @@ class AnimatedDungeonApp:
                     rad = math.radians(a + self.tick * 8)
                     c.create_line(vx, vy, vx + math.cos(rad) * r * 1.3, vy + math.sin(rad) * r * 1.3, fill=v["color"], width=3)
 
+        # Частицы
         for p in self.particles:
             c.create_oval(p["x"] - 1, p["y"] - 1, p["x"] + 1, p["y"] + 1, fill=p["color"], outline="")
 
@@ -696,6 +815,7 @@ class AnimatedDungeonApp:
         col = self.player["color"]
         c.create_oval(x - 24, y - 6, x + 24, y + 6, fill="#0f0f1a")
 
+        # Магический круг под ногами с вращающимися рунами
         c.create_oval(x - 36, y - 16, x + 36, y + 10, outline="#24304d", width=2)
         for k in range(8):
             ang = math.radians(k * 45 + self.tick * 1.2)
